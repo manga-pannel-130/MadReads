@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOfficialAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'vmadlabs@gmail.com' ||
+          request.auth.token.email == 'vishalmadhav.s@gmail.com'
+        );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'type', 'content', 'createdAt'])
+        && data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'authorHandle',
+          'authorAvatar',
+          'authorPhotoUrl',
+          'isOfficialAdmin',
+          'type',
+          'content',
+          'bookAttached',
+          'pagesLogged',
+          'likesCount',
+          'likedBy',
+          'comments',
+          'commentsCount',
+          'timestampFormatted',
+          'createdAt'
+        ])
+        && data.authorId is string && data.authorId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.type in ['recommendation', 'progress', 'review', 'readathon_finish']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 3000
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('authorHandle' in data) || (data.authorHandle is string && data.authorHandle.size() <= 50))
+        && (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 20))
+        && (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 200000))
+        && (!('isOfficialAdmin' in data) || data.isOfficialAdmin is bool)
+        && (!('likesCount' in data) || data.likesCount is number)
+        && (!('commentsCount' in data) || data.commentsCount is number)
+        && (!('likedBy' in data) || (data.likedBy is list && data.likedBy.size() <= 5000))
+        && (!('comments' in data) || (data.comments is list && data.comments.size() <= 1000));
+    }
+
+    function isValidPublicReader(data) {
+      return data.keys().hasAll(['id', 'name', 'handle'])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'handle',
+          'avatar',
+          'photoUrl',
+          'isOfficialAdmin',
+          'readingInterests',
+          'currentStreak',
+          'updatedAt'
+        ])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 50
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 20))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 200000))
+        && (!('isOfficialAdmin' in data) || data.isOfficialAdmin is bool)
+        && (!('readingInterests' in data) || (data.readingInterests is list && data.readingInterests.size() <= 20))
+        && (!('currentStreak' in data) || data.currentStreak is number)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // Community posts collection
+    match /community_posts/{postId} {
+      allow list: if true;
+      allow get: if isValidId(postId);
+
+      allow create: if isSignedIn()
+        && isValidId(postId)
+        && isValidCommunityPost(incoming())
+        && incoming().authorId == request.auth.uid
+        && (!('isOfficialAdmin' in incoming()) || incoming().isOfficialAdmin == false || isOfficialAdmin());
+
+      allow update: if isSignedIn()
+        && isValidId(postId)
+        && isValidCommunityPost(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Author updating their own post content or photo
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'bookAttached', 'authorName', 'authorPhotoUrl', 'authorAvatar']) && (!('isOfficialAdmin' in incoming()) || incoming().isOfficialAdmin == existing().isOfficialAdmin)) ||
+          // Any authenticated user liking/unliking or adding a comment
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedBy', 'comments', 'commentsCount']) && (!('isOfficialAdmin' in incoming()) || incoming().isOfficialAdmin == existing().isOfficialAdmin)) ||
+          // Official Admin moderation
+          isOfficialAdmin()
+        );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (
+        existing().authorId == request.auth.uid || isOfficialAdmin()
+      );
+    }
+
+    // Public reader directory (non-PII)
+    match /public_readers/{userId} {
+      allow list: if true;
+      allow get: if isValidId(userId);
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPublicReader(incoming())
+        && incoming().id == request.auth.uid
+        && (!('isOfficialAdmin' in incoming()) || incoming().isOfficialAdmin == false || isOfficialAdmin());
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPublicReader(incoming())
+        && incoming().id == existing().id
+        && (!('isOfficialAdmin' in incoming()) || incoming().isOfficialAdmin == existing().isOfficialAdmin || isOfficialAdmin());
+
+      allow delete: if isOwner(userId) || isOfficialAdmin();
+    }
+  }
+}

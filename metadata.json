@@ -1,0 +1,6 @@
+{
+  "name": "MadReads - A community based book tracker",
+  "description": "A community-based book tracking app with Netflix-style book recommendations, customizable themes, anti-cheat readathons, community feed, and mascot MadWorm.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

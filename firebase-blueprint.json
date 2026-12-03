@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "A book discussion, recommendation, or reading sprint post created by a real user or official admin",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of post author",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the author",
+          "maxLength": 80
+        },
+        "authorHandle": {
+          "type": "string",
+          "description": "User handle",
+          "maxLength": 50
+        },
+        "authorAvatar": {
+          "type": "string",
+          "description": "Avatar emoji or icon",
+          "maxLength": 20
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "description": "Optional compressed profile photo URL or data URL",
+          "maxLength": 200000
+        },
+        "isOfficialAdmin": {
+          "type": "boolean",
+          "description": "Whether author is official admin vmadlabs@gmail.com"
+        },
+        "type": {
+          "type": "string",
+          "description": "Post type",
+          "enum": ["recommendation", "progress", "review", "readathon_finish"]
+        },
+        "content": {
+          "type": "string",
+          "description": "Post content text",
+          "maxLength": 3000
+        },
+        "bookAttached": {
+          "type": "object",
+          "description": "Optional book attached to post"
+        },
+        "pagesLogged": {
+          "type": "number",
+          "description": "Optional pages logged"
+        },
+        "likesCount": {
+          "type": "number",
+          "description": "Number of likes"
+        },
+        "likedBy": {
+          "type": "array",
+          "description": "Array of user UIDs who liked the post"
+        },
+        "comments": {
+          "type": "array",
+          "description": "Array of comment objects on the post"
+        },
+        "commentsCount": {
+          "type": "number",
+          "description": "Number of comments"
+        },
+        "timestampFormatted": {
+          "type": "string",
+          "description": "Formatted display timestamp",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO date string"
+        }
+      },
+      "required": ["authorId", "authorName", "type", "content", "createdAt"]
+    },
+    "PublicReader": {
+      "title": "PublicReader",
+      "description": "Public non-PII reader profile for community discovery and following",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "avatar": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "isOfficialAdmin": {
+          "type": "boolean"
+        },
+        "readingInterests": {
+          "type": "array"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "name", "handle"]
+    }
+  },
+  "firestore": {
+    "/community_posts/{postId}": {
+      "schema": "CommunityPost",
+      "description": "Collection of community posts created by users and official admin"
+    },
+    "/public_readers/{userId}": {
+      "schema": "PublicReader",
+      "description": "Public directory of readers for community search and follow"
+    }
+  }
+}
